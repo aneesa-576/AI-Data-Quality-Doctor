@@ -1,4 +1,3 @@
-import React from "react";
 import {
     BrowserRouter,
     Routes,
@@ -22,6 +21,11 @@ function App() {
 
                 <Route
                     path="/dashboard"
+                    element={<DashboardPage />}
+                />
+
+                <Route
+                    path="/dashboard/:datasetId"
                     element={<DashboardPage />}
                 />
 

@@ -1,8 +1,7 @@
-from fastapi import APIRouter, HTTPException
-from pathlib import Path
-import pandas as pd
+from fastapi import APIRouter
 
 from app.diagnosis_service import run_quality_analysis
+from app.file_service import load_dataset_df
 from app.quality_report import (
     calculate_quality_scores,
     create_quality_report
@@ -15,39 +14,9 @@ router = APIRouter(
 )
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-UPLOAD_DIR = BASE_DIR / "storage" / "uploads"
-
-
 @router.get("/{dataset_id}")
 def analyze_dataset(dataset_id: str):
-
-    csv_path = UPLOAD_DIR / f"{dataset_id}.csv"
-    xlsx_path = UPLOAD_DIR / f"{dataset_id}.xlsx"
-
-    if csv_path.exists():
-        file_path = csv_path
-
-    elif xlsx_path.exists():
-        file_path = xlsx_path
-
-    else:
-        raise HTTPException(
-            status_code=404,
-            detail="Dataset not found"
-        )
-
-    try:
-        if file_path.suffix.lower() == ".csv":
-            df = pd.read_csv(file_path)
-        else:
-            df = pd.read_excel(file_path)
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unable to read dataset: {str(e)}"
-        )
+    df, _ = load_dataset_df(dataset_id, use_cleaned=False)
 
     analysis_results = run_quality_analysis(df)
 

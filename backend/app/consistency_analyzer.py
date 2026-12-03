@@ -67,14 +67,14 @@ def detect_format_pattern(value):
         return "numeric"
 
     # ========================================
-    # Alphabetic
+    # Alphabetic / Text containing spaces
     # ========================================
 
     if re.match(
-        r"^[A-Za-z]+$",
+        r"^[A-Za-z ]+$",
         value
     ):
-        return "alphabetic"
+        return "text"
 
     # ========================================
     # Alphanumeric
@@ -85,16 +85,6 @@ def detect_format_pattern(value):
         value
     ):
         return "alphanumeric"
-
-    # ========================================
-    # Text containing spaces
-    # ========================================
-
-    if re.match(
-        r"^[A-Za-z ]+$",
-        value
-    ):
-        return "text_with_spaces"
 
     # ========================================
     # Unknown / Other

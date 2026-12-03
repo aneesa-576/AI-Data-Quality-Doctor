@@ -6,7 +6,7 @@ import {
 } from "../api/api";
 
 
-function MetricCard({ title, value }) {
+function MetricCard({ title, value, suffix = "%" }) {
 
     return (
         <div className="ml-metric-card">
@@ -16,7 +16,7 @@ function MetricCard({ title, value }) {
             </div>
 
             <div className="ml-metric-value">
-                {value}%
+                {value}{suffix}
             </div>
 
         </div>
@@ -216,9 +216,10 @@ export default function MLResults({
 
                     <p>
                         Evaluate the cleaned dataset
-                        using a classification model
-                        and measure its predictive
-                        performance.
+                        using a Random Forest model
+                        (auto-detects classification or
+                        regression) and measure its
+                        predictive performance.
                     </p>
 
                 </div>
@@ -354,8 +355,9 @@ export default function MLResults({
                             </span>
 
                             <h3>
-                                Classification
-                                Performance
+                                {evaluation.task_type === "regression"
+                                    ? "Regression Performance"
+                                    : "Classification Performance"}
                             </h3>
 
                         </div>
@@ -369,48 +371,44 @@ export default function MLResults({
 
                     <div className="ml-metrics-grid">
 
-                        <MetricCard
-                            title="Accuracy"
-                            value={
-                                (
-                                    evaluation.accuracy
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
-
-
-                        <MetricCard
-                            title="Precision"
-                            value={
-                                (
-                                    evaluation.precision
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
-
-
-                        <MetricCard
-                            title="Recall"
-                            value={
-                                (
-                                    evaluation.recall
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
-
-
-                        <MetricCard
-                            title="F1 Score"
-                            value={
-                                (
-                                    evaluation.f1_score
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
+                        {evaluation.task_type === "regression" ? (
+                            <>
+                                <MetricCard
+                                    title="R² Score"
+                                    value={(evaluation.r2_score * 100).toFixed(2)}
+                                    suffix="%"
+                                />
+                                <MetricCard
+                                    title="RMSE"
+                                    value={Number(evaluation.rmse).toFixed(4)}
+                                    suffix=""
+                                />
+                                <MetricCard
+                                    title="MAE"
+                                    value={Number(evaluation.mae).toFixed(4)}
+                                    suffix=""
+                                />
+                            </>
+                        ) : (
+                            <>
+                                <MetricCard
+                                    title="Accuracy"
+                                    value={(evaluation.accuracy * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="Precision"
+                                    value={(evaluation.precision * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="Recall"
+                                    value={(evaluation.recall * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="F1 Score"
+                                    value={(evaluation.f1_score * 100).toFixed(2)}
+                                />
+                            </>
+                        )}
 
                     </div>
 
@@ -497,9 +495,8 @@ export default function MLResults({
                             </h3>
 
                             <p>
-                                Same Random Forest model
-                                and Stratified 5-Fold
-                                Cross-Validation were
+                                {comparison.evaluation_method?.model || "Random Forest"} and{" "}
+                                {comparison.evaluation_method?.cross_validation || "5-Fold Cross-Validation"} were
                                 used for both datasets.
                             </p>
 
@@ -575,61 +572,47 @@ export default function MLResults({
 
                     <div className="ml-metrics-grid">
 
-
-                        <MetricCard
-                            title="Before Accuracy"
-                            value={
-                                (
-                                    comparison
-                                        .before
-                                        .cross_validation_metrics
-                                        .accuracy
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
-
-
-                        <MetricCard
-                            title="After Accuracy"
-                            value={
-                                (
-                                    comparison
-                                        .after
-                                        .cross_validation_metrics
-                                        .accuracy
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
-
-
-                        <MetricCard
-                            title="Before F1"
-                            value={
-                                (
-                                    comparison
-                                        .before
-                                        .cross_validation_metrics
-                                        .f1_score
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
-
-
-                        <MetricCard
-                            title="After F1"
-                            value={
-                                (
-                                    comparison
-                                        .after
-                                        .cross_validation_metrics
-                                        .f1_score
-                                    * 100
-                                ).toFixed(2)
-                            }
-                        />
+                        {comparison.task_type === "regression" ? (
+                            <>
+                                <MetricCard
+                                    title="Before R²"
+                                    value={(comparison.before.cross_validation_metrics.r2_score * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="After R²"
+                                    value={(comparison.after.cross_validation_metrics.r2_score * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="Before RMSE"
+                                    value={Number(comparison.before.cross_validation_metrics.rmse).toFixed(4)}
+                                    suffix=""
+                                />
+                                <MetricCard
+                                    title="After RMSE"
+                                    value={Number(comparison.after.cross_validation_metrics.rmse).toFixed(4)}
+                                    suffix=""
+                                />
+                            </>
+                        ) : (
+                            <>
+                                <MetricCard
+                                    title="Before Accuracy"
+                                    value={(comparison.before.cross_validation_metrics.accuracy * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="After Accuracy"
+                                    value={(comparison.after.cross_validation_metrics.accuracy * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="Before F1"
+                                    value={(comparison.before.cross_validation_metrics.f1_score * 100).toFixed(2)}
+                                />
+                                <MetricCard
+                                    title="After F1"
+                                    value={(comparison.after.cross_validation_metrics.f1_score * 100).toFixed(2)}
+                                />
+                            </>
+                        )}
 
                     </div>
 
@@ -641,90 +624,55 @@ export default function MLResults({
 
                     <div className="ml-dataset-info">
 
-
-                        <div>
-
-                            <span>
-                                Accuracy Change
-                            </span>
-
-                            <strong>
-                                {
-                                    (
-                                        comparison
-                                            .improvement
-                                            .cross_validation
-                                            .accuracy
-                                        * 100
-                                    ).toFixed(2)
-                                } pp
-                            </strong>
-
-                        </div>
-
-
-                        <div>
-
-                            <span>
-                                Precision Change
-                            </span>
-
-                            <strong>
-                                {
-                                    (
-                                        comparison
-                                            .improvement
-                                            .cross_validation
-                                            .precision
-                                        * 100
-                                    ).toFixed(2)
-                                } pp
-                            </strong>
-
-                        </div>
-
-
-                        <div>
-
-                            <span>
-                                Recall Change
-                            </span>
-
-                            <strong>
-                                {
-                                    (
-                                        comparison
-                                            .improvement
-                                            .cross_validation
-                                            .recall
-                                        * 100
-                                    ).toFixed(2)
-                                } pp
-                            </strong>
-
-                        </div>
-
-
-                        <div>
-
-                            <span>
-                                F1 Change
-                            </span>
-
-                            <strong>
-                                {
-                                    (
-                                        comparison
-                                            .improvement
-                                            .cross_validation
-                                            .f1_score
-                                        * 100
-                                    ).toFixed(2)
-                                } pp
-                            </strong>
-
-                        </div>
-
+                        {comparison.task_type === "regression" ? (
+                            <>
+                                <div>
+                                    <span>R² Change</span>
+                                    <strong>
+                                        {(comparison.improvement.cross_validation.r2_score * 100).toFixed(2)} pp
+                                    </strong>
+                                </div>
+                                <div>
+                                    <span>RMSE Change</span>
+                                    <strong>
+                                        {Number(comparison.improvement.cross_validation.rmse).toFixed(4)}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <span>MAE Change</span>
+                                    <strong>
+                                        {Number(comparison.improvement.cross_validation.mae).toFixed(4)}
+                                    </strong>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div>
+                                    <span>Accuracy Change</span>
+                                    <strong>
+                                        {(comparison.improvement.cross_validation.accuracy * 100).toFixed(2)} pp
+                                    </strong>
+                                </div>
+                                <div>
+                                    <span>Precision Change</span>
+                                    <strong>
+                                        {(comparison.improvement.cross_validation.precision * 100).toFixed(2)} pp
+                                    </strong>
+                                </div>
+                                <div>
+                                    <span>Recall Change</span>
+                                    <strong>
+                                        {(comparison.improvement.cross_validation.recall * 100).toFixed(2)} pp
+                                    </strong>
+                                </div>
+                                <div>
+                                    <span>F1 Change</span>
+                                    <strong>
+                                        {(comparison.improvement.cross_validation.f1_score * 100).toFixed(2)} pp
+                                    </strong>
+                                </div>
+                            </>
+                        )}
 
                     </div>
 

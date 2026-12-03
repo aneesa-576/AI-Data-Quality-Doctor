@@ -1,12 +1,12 @@
-from pathlib import Path
-
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.file_service import load_dataset_df
 from app.ml_engine import (
-    evaluate_classification,
-    evaluate_classification_cv
+    detect_task_type,
+    evaluate_model,
+    evaluate_model_cv
 )
 
 
@@ -16,89 +16,8 @@ router = APIRouter(
 )
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-
-UPLOAD_DIR = BASE_DIR / "storage" / "uploads"
-
-CLEANED_DIR = BASE_DIR / "storage" / "cleaned"
-
-
 class MLComparisonRequest(BaseModel):
     target_column: str
-
-
-def load_original_dataset(dataset_id: str):
-
-    csv_path = UPLOAD_DIR / f"{dataset_id}.csv"
-    xlsx_path = UPLOAD_DIR / f"{dataset_id}.xlsx"
-
-    if csv_path.exists():
-        file_path = csv_path
-
-    elif xlsx_path.exists():
-        file_path = xlsx_path
-
-    else:
-        raise HTTPException(
-            status_code=404,
-            detail="Original dataset not found"
-        )
-
-    try:
-
-        if file_path.suffix.lower() == ".csv":
-            return pd.read_csv(file_path)
-
-        return pd.read_excel(file_path)
-
-    except Exception as e:
-
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unable to read original dataset: {str(e)}"
-        )
-
-
-def load_cleaned_dataset(dataset_id: str):
-
-    csv_path = (
-        CLEANED_DIR /
-        f"{dataset_id}_cleaned.csv"
-    )
-
-    xlsx_path = (
-        CLEANED_DIR /
-        f"{dataset_id}_cleaned.xlsx"
-    )
-
-    if csv_path.exists():
-        file_path = csv_path
-
-    elif xlsx_path.exists():
-        file_path = xlsx_path
-
-    else:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                "Cleaned dataset not found. "
-                "Run cleaning before comparing ML performance."
-            )
-        )
-
-    try:
-
-        if file_path.suffix.lower() == ".csv":
-            return pd.read_csv(file_path)
-
-        return pd.read_excel(file_path)
-
-    except Exception as e:
-
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unable to read cleaned dataset: {str(e)}"
-        )
 
 
 def validate_target(
@@ -140,22 +59,22 @@ def validate_target(
             status_code=400,
             detail=(
                 f"Target column must contain at least "
-                f"two classes in the {dataset_name} dataset"
+                f"two distinct values in the {dataset_name} dataset"
             )
         )
 
 
 def calculate_metric_improvement(
     before,
-    after
+    after,
+    task_type: str = "classification"
 ):
 
-    metrics = [
-        "accuracy",
-        "precision",
-        "recall",
-        "f1_score"
-    ]
+    metrics = (
+        ["r2_score", "rmse", "mae"]
+        if task_type == "regression"
+        else ["accuracy", "precision", "recall", "f1_score"]
+    )
 
     result = {}
 
@@ -185,12 +104,14 @@ def compare_ml_performance(
 
     target_column = request.target_column
 
-    original_df = load_original_dataset(
-        dataset_id
+    original_df, _ = load_dataset_df(
+        dataset_id,
+        use_cleaned=False
     )
 
-    cleaned_df = load_cleaned_dataset(
-        dataset_id
+    cleaned_df, _ = load_dataset_df(
+        dataset_id,
+        use_cleaned=True
     )
 
     validate_target(
@@ -205,26 +126,32 @@ def compare_ml_performance(
         "cleaned"
     )
 
+    task_type = detect_task_type(cleaned_df[target_column].dropna())
+
     try:
 
-        before_metrics = evaluate_classification(
+        before_metrics = evaluate_model(
             original_df,
-            target_column
+            target_column,
+            task_type=task_type
         )
 
-        after_metrics = evaluate_classification(
+        after_metrics = evaluate_model(
             cleaned_df,
-            target_column
+            target_column,
+            task_type=task_type
         )
 
-        before_cv = evaluate_classification_cv(
+        before_cv = evaluate_model_cv(
             original_df,
-            target_column
+            target_column,
+            task_type=task_type
         )
 
-        after_cv = evaluate_classification_cv(
+        after_cv = evaluate_model_cv(
             cleaned_df,
-            target_column
+            target_column,
+            task_type=task_type
         )
 
     except Exception as e:
@@ -242,15 +169,28 @@ def compare_ml_performance(
     test_split_improvement = (
         calculate_metric_improvement(
             before_metrics,
-            after_metrics
+            after_metrics,
+            task_type=task_type
         )
     )
 
     cv_improvement = (
         calculate_metric_improvement(
             before_cv,
-            after_cv
+            after_cv,
+            task_type=task_type
         )
+    )
+
+    model_label = (
+        "Random Forest Regressor"
+        if task_type == "regression"
+        else "Random Forest Classifier"
+    )
+    cv_label = (
+        "5-Fold Cross-Validation"
+        if task_type == "regression"
+        else "Stratified 5-Fold Cross-Validation"
     )
 
     return {
@@ -268,12 +208,15 @@ def compare_ml_performance(
         "target_column":
             target_column,
 
+        "task_type":
+            task_type,
+
         "evaluation_method": {
             "model":
-                "Random Forest Classifier",
+                model_label,
 
             "cross_validation":
-                "Stratified 5-Fold Cross-Validation",
+                cv_label,
 
             "random_state":
                 42

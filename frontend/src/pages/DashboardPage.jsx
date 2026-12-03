@@ -1,6 +1,7 @@
-import React, { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
+import { analyzeDataset } from "../api/api";
 import QualityCharts from "../components/QualityCharts";
 import CleaningPanel from "../components/CleaningPanel";
 import MLResults from "../components/MLResults";
@@ -8,11 +9,72 @@ import MLResults from "../components/MLResults";
 function DashboardPage() {
     const location = useLocation();
     const navigate = useNavigate();
+    const { datasetId: routeDatasetId } = useParams();
 
+    const routeAnalysis = location.state?.analysis || null;
     const [cleaningResult, setCleaningResult] = useState(null);
+    const [fetchedAnalysis, setFetchedAnalysis] = useState(null);
+    const [loadError, setLoadError] = useState("");
+    const [activeSection, setActiveSection] = useState("overview");
 
-    const analysis = location.state?.analysis;
     const upload = location.state?.upload;
+    const analysis = routeAnalysis || fetchedAnalysis;
+    const loading = !analysis && !loadError && Boolean(routeDatasetId);
+    const activeDatasetId = upload?.dataset_id || routeDatasetId || analysis?.dataset_id;
+
+    useEffect(() => {
+        if (routeAnalysis || !routeDatasetId) {
+            return;
+        }
+
+        let cancelled = false;
+
+        analyzeDataset(routeDatasetId)
+            .then((data) => {
+                if (!cancelled) {
+                    setFetchedAnalysis(data);
+                    setLoadError("");
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    setLoadError(err.message || "Unable to load dataset analysis.");
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [routeDatasetId, routeAnalysis]);
+
+    const scrollToSection = (sectionKey, elementId) => {
+        setActiveSection(sectionKey);
+        const target = document.getElementById(elementId);
+        if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="dashboard-empty">
+                <h2>Loading dataset analysis...</h2>
+                <p>Fetching quality metrics from the backend.</p>
+            </div>
+        );
+    }
+
+    if (loadError) {
+        return (
+            <div className="dashboard-empty">
+                <h2>Unable to load analysis</h2>
+                <p>{loadError}</p>
+                <button onClick={() => navigate("/")}>
+                    Upload Dataset
+                </button>
+            </div>
+        );
+    }
 
     if (!analysis) {
         return (
@@ -161,7 +223,8 @@ function DashboardPage() {
                     </p>
 
                     <button
-                        className="sidebar-item active"
+                        className={`sidebar-item ${activeSection === "overview" ? "active" : ""}`}
+                        onClick={() => scrollToSection("overview", "overview-section")}
                     >
                         <span className="sidebar-icon">
                             ▦
@@ -182,7 +245,8 @@ function DashboardPage() {
                     </button>
 
                     <button
-                        className="sidebar-item"
+                        className={`sidebar-item ${activeSection === "quality" ? "active" : ""}`}
+                        onClick={() => scrollToSection("quality", "quality-section")}
                     >
                         <span className="sidebar-icon">
                             ◉
@@ -192,33 +256,14 @@ function DashboardPage() {
                     </button>
 
                     <button
-                        className="sidebar-item"
+                        className={`sidebar-item ${activeSection === "insights" ? "active" : ""}`}
+                        onClick={() => scrollToSection("insights", "ml-section")}
                     >
                         <span className="sidebar-icon">
                             ✦
                         </span>
 
                         Insights
-                    </button>
-
-                </div>
-
-                <div className="sidebar-divider" />
-
-                <div className="sidebar-section">
-
-                    <p className="sidebar-label">
-                        SYSTEM
-                    </p>
-
-                    <button className="sidebar-item">
-
-                        <span className="sidebar-icon">
-                            ⚙
-                        </span>
-
-                        Settings
-
                     </button>
 
                 </div>
@@ -255,7 +300,7 @@ function DashboardPage() {
 
                 {/* HEADER */}
 
-                <header className="dashboard-header">
+                <header id="overview-section" className="dashboard-header">
 
                     <div>
 
@@ -329,7 +374,7 @@ function DashboardPage() {
                         </span>
 
                         <strong>
-                            {upload?.dataset_id || "N/A"}
+                            {activeDatasetId || "N/A"}
                         </strong>
 
                     </div>
@@ -815,20 +860,22 @@ function DashboardPage() {
 
                 </section>
 
-                <QualityCharts
-                 quality={quality}
-                issues={issues}
-                duplicateRows={dataset.duplicate_rows}
-                />
+                <div id="quality-section">
+                    <QualityCharts
+                        quality={quality}
+                        issues={issues}
+                        duplicateRows={dataset.duplicate_rows}
+                    />
+                </div>
 
 
                 {/* =========================
                    INTELLIGENT CLEANING
                     ========================= */}
                 <CleaningPanel
-                datasetId={upload?.dataset_id}
-                report={report}
-                onCleaningComplete={setCleaningResult}
+                    datasetId={activeDatasetId}
+                    report={report}
+                    onCleaningComplete={setCleaningResult}
                 />
 
 
@@ -836,11 +883,13 @@ function DashboardPage() {
                 MACHINE LEARNING
                   ========================= */}
 
-                <MLResults
-                datasetId={upload?.dataset_id}
-                columns={dataset.column_names || []}
-                cleaningResult={cleaningResult}
-                />
+                <div id="ml-section">
+                    <MLResults
+                        datasetId={activeDatasetId}
+                        columns={cleaningResult?.cleaned_dataset?.column_names || dataset.column_names || []}
+                        cleaningResult={cleaningResult}
+                    />
+                </div>
 
                 {/* =========================
                     COLUMN QUALITY

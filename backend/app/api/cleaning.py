@@ -1,7 +1,5 @@
-from pathlib import Path
 from typing import List, Optional
 
-import pandas as pd
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -11,6 +9,7 @@ from app.recommendation_engine import generate_recommendations
 from app.cleaning_engine import clean_dataset
 from app.before_after_service import create_before_after_report
 from app.cleaned_file_service import save_cleaned_dataset
+from app.file_service import load_dataset_df, resolve_dataset_path
 from app.validation_service import validate_cleaning
 from app.quality_report import calculate_quality_scores
 
@@ -21,61 +20,11 @@ router = APIRouter(
 )
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-
-UPLOAD_DIR = BASE_DIR / "storage" / "uploads"
-
-
 class CleaningRequest(BaseModel):
 
     remove_columns: List[str] = []
 
     target_column: Optional[str] = None
-
-
-def load_dataset(dataset_id: str):
-
-    csv_path = UPLOAD_DIR / f"{dataset_id}.csv"
-
-    xlsx_path = UPLOAD_DIR / f"{dataset_id}.xlsx"
-
-    if csv_path.exists():
-
-        file_path = csv_path
-
-        file_type = "csv"
-
-    elif xlsx_path.exists():
-
-        file_path = xlsx_path
-
-        file_type = "xlsx"
-
-    else:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Dataset not found"
-        )
-
-    try:
-
-        if file_type == "csv":
-
-            df = pd.read_csv(file_path)
-
-        else:
-
-            df = pd.read_excel(file_path)
-
-    except Exception as e:
-
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unable to read dataset: {str(e)}"
-        )
-
-    return df, file_type
 
 
 @router.post("/{dataset_id}")
@@ -88,7 +37,7 @@ def clean_dataset_api(
     # LOAD DATASET
     # --------------------------------
 
-    df, file_type = load_dataset(dataset_id)
+    df, file_type = load_dataset_df(dataset_id, use_cleaned=False)
 
     original_columns = df.columns.tolist()
 
@@ -369,45 +318,21 @@ def clean_dataset_api(
 def download_cleaned_dataset(
     dataset_id: str
 ):
+    file_path, file_type = resolve_dataset_path(dataset_id, use_cleaned=True)
 
-    csv_path = (
-        BASE_DIR
-        / "storage"
-        / "cleaned"
-        / f"{dataset_id}_cleaned.csv"
-    )
-
-    xlsx_path = (
-        BASE_DIR
-        / "storage"
-        / "cleaned"
-        / f"{dataset_id}_cleaned.xlsx"
-    )
-
-
-    if csv_path.exists():
-
+    if file_type == "csv":
         return FileResponse(
-            path=csv_path,
-            filename=csv_path.name,
+            path=file_path,
+            filename=file_path.name,
             media_type="text/csv"
         )
 
-
-    if xlsx_path.exists():
-
-        return FileResponse(
-            path=xlsx_path,
-            filename=xlsx_path.name,
-            media_type=(
-                "application/"
-                "vnd.openxmlformats-officedocument."
-                "spreadsheetml.sheet"
-            )
+    return FileResponse(
+        path=file_path,
+        filename=file_path.name,
+        media_type=(
+            "application/"
+            "vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
         )
-
-
-    raise HTTPException(
-        status_code=404,
-        detail="Cleaned dataset not found"
     )

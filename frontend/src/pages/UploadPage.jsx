@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { uploadDataset, analyzeDataset } from "../api/api";
 
@@ -74,7 +74,7 @@ function UploadPage() {
              * Pass the real backend results to the dashboard.
              * No quality values are hardcoded here.
              */
-            navigate("/dashboard", {
+            navigate(`/dashboard/${uploadResponse.dataset_id}`, {
                 state: {
                     analysis: analysisResponse,
                     upload: uploadResponse

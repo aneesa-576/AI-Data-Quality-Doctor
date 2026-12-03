@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
     cleanDataset,
     API_BASE_URL
@@ -355,7 +355,7 @@ if (onCleaningComplete) {
                         </span>
 
                         <h3>
-                            Automatic Cleaning
+                            Automatic Cleaning Plan
                         </h3>
 
                     </div>
@@ -364,115 +364,106 @@ if (onCleaningComplete) {
 
 
                 <p className="cleaning-description">
-                    The backend analyzes the dataset and
-                    applies appropriate safe cleaning strategies.
+                    Based on the current diagnosis, these safe cleaning
+                    strategies apply to your dataset:
                 </p>
 
 
                 <div className="recommendation-list">
 
-                    <div className="recommendation-item">
-
-                        <div className="recommendation-icon">
-                            ✓
+                    {missingCount > 0 && (
+                        <div className="recommendation-item">
+                            <div className="recommendation-icon">✓</div>
+                            <div>
+                                <strong>Missing Values ({missingCount})</strong>
+                                <p>
+                                    Affected columns:{" "}
+                                    {Object.entries(issues.missing || {})
+                                        .filter(([, item]) => item?.missing_count > 0)
+                                        .map(([col, item]) => `${col} (${item.missing_count})`)
+                                        .join(", ")}. Numerical columns use median imputation; categorical columns use mode imputation.
+                                </p>
+                            </div>
+                            <span className="safe-badge">Safe</span>
                         </div>
+                    )}
 
-                        <div>
-
-                            <strong>
-                                Missing Values
-                            </strong>
-
-                            <p>
-                                Numerical missing values use
-                                median imputation where appropriate.
-                            </p>
-
+                    {duplicateCount > 0 && (
+                        <div className="recommendation-item">
+                            <div className="recommendation-icon">✓</div>
+                            <div>
+                                <strong>Duplicate Records ({duplicateCount})</strong>
+                                <p>
+                                    {duplicateCount} exact duplicate row{duplicateCount > 1 ? "s" : ""} will be removed automatically.
+                                </p>
+                            </div>
+                            <span className="safe-badge">Safe</span>
                         </div>
+                    )}
 
-                        <span className="safe-badge">
-                            Safe
-                        </span>
-
-                    </div>
-
-
-                    <div className="recommendation-item">
-
-                        <div className="recommendation-icon">
-                            ✓
+                    {invalidCount > 0 && (
+                        <div className="recommendation-item">
+                            <div className="recommendation-icon">✓</div>
+                            <div>
+                                <strong>Invalid Values ({invalidCount})</strong>
+                                <p>
+                                    Affected columns:{" "}
+                                    {Object.entries(issues.validity || {})
+                                        .filter(([, item]) => item?.invalid_count > 0)
+                                        .map(([col, item]) => `${col} (${item.invalid_count}: ${item.rule})`)
+                                        .join("; ")}.
+                                </p>
+                            </div>
+                            <span className="safe-badge">Safe</span>
                         </div>
+                    )}
 
-                        <div>
-
-                            <strong>
-                                Duplicate Records
-                            </strong>
-
-                            <p>
-                                Exact duplicate rows are removed
-                                automatically.
-                            </p>
-
+                    {consistencyCount > 0 && (
+                        <div className="recommendation-item">
+                            <div className="recommendation-icon">✓</div>
+                            <div>
+                                <strong>Consistency Issues ({consistencyCount} column{consistencyCount > 1 ? "s" : ""})</strong>
+                                <p>
+                                    Trim surrounding whitespace in:{" "}
+                                    {Object.entries(issues.consistency || {})
+                                        .filter(([, item]) => item?.inconsistent)
+                                        .map(([col]) => col)
+                                        .join(", ")}.
+                                </p>
+                            </div>
+                            <span className="safe-badge">Safe</span>
                         </div>
+                    )}
 
-                        <span className="safe-badge">
-                            Safe
-                        </span>
-
-                    </div>
-
-
-                    <div className="recommendation-item">
-
-                        <div className="recommendation-icon review">
-                            !
+                    {outlierCount > 0 && (
+                        <div className="recommendation-item">
+                            <div className="recommendation-icon review">!</div>
+                            <div>
+                                <strong>Potential Outliers ({outlierCount})</strong>
+                                <p>
+                                    Flagged via IQR in:{" "}
+                                    {Object.entries(issues.outliers || {})
+                                        .filter(([, item]) => item?.outlier_count > 0)
+                                        .map(([col, item]) => `${col} (${item.outlier_count}, bounds ${item.lower_bound}..${item.upper_bound})`)
+                                        .join("; ")}. Outliers are preserved for manual review.
+                                </p>
+                            </div>
+                            <span className="review-badge">Review</span>
                         </div>
+                    )}
 
-                        <div>
-
-                            <strong>
-                                Potential Outliers
-                            </strong>
-
-                            <p>
-                                Potential outliers are reviewed
-                                and are not automatically deleted.
-                            </p>
-
+                    {missingCount + duplicateCount + invalidCount + consistencyCount + outlierCount === 0 && (
+                        <div className="recommendation-item">
+                            <div className="recommendation-icon">✓</div>
+                            <div>
+                                <strong>Dataset Looks Clean</strong>
+                                <p>
+                                    No quality defects were detected. You can still remove unwanted columns below if needed.
+                                </p>
+                            </div>
+                            <span className="safe-badge">Ready</span>
                         </div>
-
-                        <span className="review-badge">
-                            Review
-                        </span>
-
-                    </div>
-
-
-                    <div className="recommendation-item">
-
-                        <div className="recommendation-icon">
-                            ✓
-                        </div>
-
-                        <div>
-
-                            <strong>
-                                Invalid Values
-                            </strong>
-
-                            <p>
-                                Invalid values are handled according
-                                to their detected type and validation rule.
-                            </p>
-
-                        </div>
-
-                        <span className="safe-badge">
-                            Safe
-                        </span>
-
-                    </div>
+                    )}
 
                 </div>
 
@@ -972,7 +963,15 @@ if (onCleaningComplete) {
                                             const affected =
                                                 operation.affected_values ??
                                                 operation.affected_rows ??
+                                                operation.count ??
                                                 0;
+
+                                            const columnLabel =
+                                                operation.column ||
+                                                (Array.isArray(operation.columns) &&
+                                                operation.columns.length > 0
+                                                    ? operation.columns.join(", ")
+                                                    : "Dataset");
 
                                             const isReview =
                                                 operation.operation ===
@@ -998,8 +997,7 @@ if (onCleaningComplete) {
                                                     </td>
 
                                                     <td>
-                                                        {operation.column ||
-                                                            "Dataset"}
+                                                        {columnLabel}
                                                     </td>
 
                                                     <td>
@@ -1045,7 +1043,7 @@ if (onCleaningComplete) {
                         <div className="download-box">
 
                             <div className="download-file-icon">
-                                CSV
+                                {cleaningResult.cleaned_file.file_type?.toUpperCase() || "CSV"}
                             </div>
 
                             <div className="download-file-info">
