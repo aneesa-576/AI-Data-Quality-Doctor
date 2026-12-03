@@ -1,0 +1,28 @@
+# Python
+backend/venv/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Runtime dataset storage
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+backend/storage/cleaned/*
+!backend/storage/cleaned/.gitkeep
+
+# Node / Vite frontend
+frontend/node_modules/
+node_modules/
+frontend/dist/
+dist/
+dist-ssr/
+*.local
+
+# Logs & OS / Editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
